@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password Strength Lab</title>
+<meta name="claude:search" content="A simple Arabic password strength checker for phones. Visitors type a password and see roughly how long it would take to crack, a strength label, a padlock that closes as it gets stronger, and a checklist for length, upper and lowercase letters, digits, symbols and common words.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<style>
+/* VOICE: calm and minimal; one tool, few words.
+   IDEA: a padlock test bench.
+   PICTURE: padlock + big crack time.
+   COLOUR and TYPE: deep green ground, white card, coral to green for strength; IBM Plex Sans Arabic.
+   LAYOUT: one centred column: lock, time, input, meter, checklist. */
+:root{color-scheme:light dark;--bg:#00463c;--card:light-dark(#ffffff,#0f231e);--ink:light-dark(#10201c,#e8f1ec);--mut:light-dark(#5b6f69,#9fb5ad);--soft:light-dark(#eef5f1,#17302a);--lime:#e6f5c8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:28px 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{width:100%;max-width:460px}
+h1{color:#fff;text-align:center;font-size:clamp(26px,7vw,34px);line-height:1.2;margin:0 0 18px}
+.card{background:var(--card);border-radius:24px;padding:22px 20px 24px;box-shadow:0 18px 40px #0004}
+.lock{display:block;width:80px;overflow:visible;height:auto;margin:0 auto 6px}
+#shackle{transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+#time{text-align:center;font-size:clamp(28px,8vw,38px);font-weight:700;line-height:1.2;margin:0}
+.cap{text-align:center;color:var(--mut);font-size:14px;margin:2px 0 10px}
+#verdict{display:block;width:max-content;margin:0 auto 16px;padding:4px 16px;border-radius:99px;font-weight:700;font-size:15px;background:var(--soft);color:var(--mut);direction:ltr}
+.field{position:relative}
+.field input{width:100%;font:600 19px/1 ui-monospace,Menlo,Consolas,monospace;padding:16px 16px 16px 82px;border-radius:14px;border:2px solid var(--soft);background:var(--soft);color:var(--ink);direction:ltr;text-align:left}
+.field input:focus{outline:none;border-color:#2f9e5b}
+.field button{position:absolute;left:7px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 12px;border:0;border-radius:10px;background:#00463c;color:#fff;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.meter{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:14px 0 18px}
+.meter i{display:block;height:100%;width:0;border-radius:99px;transition:width .3s,background .3s}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--soft);color:var(--mut);transition:background .2s,color .2s}
+li b{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;border:2px solid currentColor}
+li.on{color:var(--ink)}li.on b{background:#2f9e5b;border-color:#2f9e5b;color:#fff}
+.note{color:var(--lime);text-align:center;font-size:14px;margin:16px 0 0}
+</style>
+<main>
+ <h1>اختبر قوة كلمة المرور</h1>
+ <div class="card">
+  <svg class="lock" viewBox="0 -24 120 168" aria-hidden="true">
+   <g id="shackle" transform="translate(0 -22)"><path d="M30 70V44a30 30 0 0 1 60 0v26" fill="none" stroke="#9db8ad" stroke-width="13" stroke-linecap="round"/></g>
+   <rect x="12" y="66" width="96" height="74" rx="14" fill="#00463c"/>
+   <circle id="dot" cx="60" cy="97" r="10" fill="#ff6f59"/><rect x="56" y="99" width="8" height="20" rx="4" fill="#e6f5c8"/>
+  </svg>
+  <p id="time">—</p>
+  <p class="cap">الوقت التقريبي لاختراقها</p>
+  <span id="verdict">—</span>
+  <div class="field">
+   <input id="pw" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="كلمة المرور" placeholder="••••••••">
+   <button id="tg" type="button">إظهار</button>
+  </div>
+  <div class="meter"><i id="bar"></i></div>
+  <ul id="ck"></ul>
+ </div>
+ <p class="note">لا تكتب كلمة مرورك الحقيقية. لا يُرسل أي شيء من جوالك.</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const COMMON=["123456","password","123456789","12345678","12345","qwerty","abc123","password1","111111","123123","1234567","qwerty123","000000","1q2w3e4r","iloveyou","admin","welcome","monkey","dragon","football","letmein","sunshine","princess","master","shadow","baseball","superman","trustno1","654321","666666","123321","qwertyuiop","1234","1234567890","secret","login","starwars","whatever","passw0rd","p@ssw0rd","p@ssword","hello","freedom","computer","michael","charlie","pokemon","asdfgh","asdfghjkl","zxcvbnm","987654321","121212","112233","11223344","password123","admin123","welcome1","qwe123","aa123456","a123456","123qwe","1q2w3e","zaq12wsx","mohammed","ahmed","abdullah","alhilal","alnassr","saudi","ksa","riyadh","love","test","pass","test123","iloveyou1","00000000","88888888","147258369","159753","q1w2e3r4","1qaz2wsx","asd123","azerty"];
+const WORDS=["password","pass","word","admin","user","login","welcome","hello","love","secret","master","dragon","monkey","shadow","sunshine","princess","football","soccer","baseball","superman","batman","computer","internet","google","facebook","instagram","snapchat","twitter","whatsapp","iphone","samsung","apple","orange","banana","coffee","summer","winter","spring","autumn","happy","family","friend","money","king","queen","angel","star","moon","sun","sky","blue","red","green","black","white","gold","tiger","lion","eagle","falcon","horse","camel","desert","house","home","school","student","teacher","university","college","cyber","security","hacker","game","gamer","player","music","guitar","river","desk","tea","book","phone","car","city","world","peace","freedom","mohammed","mohamed","muhammad","ahmed","ahmad","abdullah","abdulaziz","ali","omar","khalid","fahad","faisal","saud","sultan","salman","nasser","turki","hassan","hussein","yousef","ibrahim","nora","noura","sara","sarah","fatima","reem","lama","maha","hind","saudi","arabia","riyadh","jeddah","makkah","mecca","madinah","medina","dammam","taif","abha","hilal","alhilal","nassr","alnassr","ittihad","ahli","alahli","shabab","qwerty","iloveyou","letmein","trustno1","pokemon","naruto","minecraft","fortnite","محمد","احمد","أحمد","عبدالله","الله","السعودية","الرياض","مكة","جدة","الهلال","النصر","الاتحاد","الاهلي","حب","سلام","كلمة","سر","مرور"];
+const CR=new Map(COMMON.map((w,i)=>[w,i+1])),WS=new Set(WORDS);
+const LEET={"0":"o","1":"i","3":"e","4":"a","@":"a","$":"s","5":"s","7":"t","!":"i","8":"b","9":"g","+":"t"};
+const ROWS=["qwertyuiop","asdfghjkl","zxcvbnm","1234567890","1qaz2wsx3edc4rfv","qazwsxedcrfv","!@#$%^&*()"];
+const RATES=[
+ {n:"<bdi>Online</bdi> – مع قفل الحساب",d:"100 محاولة في الساعة <bdi>(Rate Limiting)</bdi>",r:100/3600},
+ {n:"<bdi>Online</bdi> – مثال المحاضرة",d:"محاولة كل ميلي ثانية = ألف محاولة في الثانية",r:1e3},
+ {n:"<bdi>Offline – Slow Hash</bdi>",d:"<bdi>bcrypt + Salt</bdi> – عشرة آلاف محاولة في الثانية",r:1e4},
+ {n:"<bdi>Offline – Fast Hash</bdi>",d:"<bdi>MD5</bdi> على <bdi>GPU</bdi> – 100 مليار محاولة في الثانية",r:1e11}];
+const lg=Math.log2;
+function pool(s){let c=0;const h=r=>r.test(s);
+ if(h(/[a-z]/))c+=26;if(h(/[A-Z]/))c+=26;if(h(/[0-9]/))c+=10;if(h(/[!-\/:-@\[-`{-~ ]/))c+=33;if(h(/[؀-ۿ]/))c+=36;if(h(/[^\x00-\x7F؀-ۿ]/))c+=100;return c||1}
+function nCr(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r}
+function capBits(w){const u=(w.match(/[A-Z]/g)||[]).length,l=(w.match(/[a-z]/g)||[]).length;
+ if(!u||!l&&u)return u?1:0;if(u===1&&/^[A-Z]/.test(w))return 1;let s=0;for(let i=1;i<=Math.min(u,l);i++)s+=nCr(u+l,i);return lg(s)}
+function deleet(w,alt){let n=0,o="";for(const ch of w){const m=LEET[ch];if(m){n++;o+=(ch==="1"&&alt)?"l":m}else o+=ch}return[o,n]}
+// matches: each {i,j,bits,kind,tok}
+function matches(pw){const L=pw.length,low=pw.toLowerCase(),out=[];
+ for(let i=0;i<L;i++)for(let j=i+3;j<=Math.min(L,i+24);j++){
+  const raw=pw.slice(i,j),lw=low.slice(i,j);
+  for(const alt of [0,1]){const [d,n]=deleet(lw,alt);
+   let rank=CR.get(d)||(d.length>=3&&WS.has(d)?5000:0);
+   if(rank)out.push({i,j,bits:lg(rank)+capBits(raw)+n,kind:n?"leet":(CR.has(d)?"common":"word"),tok:d});
+   if(!n)break}
+  if(/^(19[5-9]\d|20[0-3]\d)$/.test(raw))out.push({i,j,bits:lg(90),kind:"year",tok:raw});
+  if(/^(.)\1+$/.test(raw))out.push({i,j,bits:lg(pool(raw[0]))+lg(raw.length),kind:"repeat",tok:raw});
+  if(/^[a-z0-9]+$/.test(lw)){let dd=lw.charCodeAt(1)-lw.charCodeAt(0),ok=Math.abs(dd)===1;for(let k=2;ok&&k<lw.length;k++)ok=lw.charCodeAt(k)-lw.charCodeAt(k-1)===dd;if(ok)out.push({i,j,bits:lg(26*2*raw.length),kind:"seq",tok:raw})}
+  if(raw.length>=4&&ROWS.some(r=>r.includes(lw)||[...r].reverse().join("").includes(lw)))out.push({i,j,bits:lg(7*10*2*raw.length)+capBits(raw),kind:"keyboard",tok:raw})
+ }return out}
+function analyse(pw){
+ const L=[...pw].length,C=pool(pw),brute=pw.length*lg(C);
+ const ms=matches(pw),best=new Array(pw.length+1).fill(Infinity),from=new Array(pw.length+1);best[0]=0;
+ const per=lg(C);
+ for(let j=1;j<=pw.length;j++){best[j]=best[j-1]+per;from[j]=null;
+  for(const m of ms)if(m.j===j&&best[m.i]+m.bits<best[j]){best[j]=best[m.i]+m.bits;from[j]=m}}
+ const used=[];for(let j=pw.length;j>0;){const m=from[j];if(m){used.push(m);j=m.i}else j--}
+ const bits=Math.max(0,Math.min(brute,best[pw.length]));
+ return{L,C,brute,bits,used,exact:CR.has(pw.toLowerCase())}}
+
+const AR={s:["ثانية","ثانيتان","ثوانٍ"],m:["دقيقة","دقيقتان","دقائق"],h:["ساعة","ساعتان","ساعات"],d:["يوم","يومان","أيام"],mo:["شهر","شهران","أشهر"],y:["سنة","سنتان","سنوات"]};
+function unit(n,u){const w=AR[u];return n===1?w[0]:n===2?w[1]:(n<=10?n+" "+w[2]:n.toLocaleString("en-US")+" "+w[0])}
+const LRI="⁦",PDI="⁩",SUP="⁰¹²³⁴⁵⁶⁷⁸⁹";
+const SCALES=[[33,"ديسليون"],[30,"نونليون"],[27,"أوكتليون"],[24,"سبتليون"],[21,"سكستليون"],[18,"كوينتليون"],[15,"كوادريليون"],[12,"تريليون"],[9,"مليار"],[6,"مليون"],[3,"ألف"]];
+const LY=Math.log10(31557600);
+function num(x){return x<10?x.toLocaleString("en-US",{maximumFractionDigits:1}):Math.round(x).toLocaleString("en-US")}
+// l = log10(seconds); works for any size without overflow
+function fmt(l){
+ if(l<0)return"فوراً";
+ if(l<LY){const sec=10**l;
+  if(sec<60)return unit(Math.round(sec),"s");if(sec<3600)return unit(Math.round(sec/60),"m");
+  if(sec<86400)return unit(Math.round(sec/3600),"h");if(sec<86400*30)return unit(Math.round(sec/86400),"d");
+  return unit(Math.min(11,Math.round(sec/2629800)),"mo")}
+ const ly=l-LY;
+ if(ly<3)return unit(Math.max(1,Math.round(10**ly)),"y");
+ if(ly<36){const [k,w]=SCALES.find(([k])=>ly>=k);return num(10**(ly-k))+" "+w+" سنة"}
+ const e=Math.floor(ly),m=10**(ly-e);
+ return LRI+m.toFixed(1)+" × 10"+[...String(e)].map(d=>SUP[d]).join("")+PDI+" سنة"}
+const LEVELS=[["Very Weak","#ff6f59",8],["Weak","#ff8f59",30],["Fair","#f4b740",55],["Strong","#7ccf5a",80],["Very Strong","#2f9e5b",100]];
+function level(l,exact){if(exact||l<0)return 0;if(l<Math.log10(86400))return 1;if(l<LY+1)return 2;if(l<LY+5)return 3;return 4}
+const ITEMS=[["12 حرفاً أو أكثر",p=>[...p].length>=12],["حرف صغير",p=>/[a-z]/.test(p)],["حرف كبير",p=>/[A-Z]/.test(p)],["رقم",p=>/[0-9]/.test(p)],["رمز",p=>/[^A-Za-z0-9؀-ۿ]/.test(p)],["ليست كلمة أو نمطاً معروفاً",(p,a)=>!!p&&!a.used.length]];
+$("tg").addEventListener("click",()=>{const p=$("pw");p.type=p.type==="password"?"text":"password";$("tg").textContent=p.type==="password"?"إظهار":"إخفاء"});
+function run(){
+ const pw=$("pw").value,a=pw?analyse(pw):{used:[]};
+ $("ck").innerHTML=ITEMS.map(([t,f])=>{const on=f(pw,a);return`<li class="${on?"on":""}"><b>${on?"✓":""}</b><span>${t}</span></li>`}).join("");
+ if(!pw){$("time").textContent="—";$("verdict").textContent="—";$("verdict").style.cssText="";$("bar").style.width="0";$("dot").setAttribute("fill","#ff6f59");$("shackle").setAttribute("transform","translate(0 -22)");return}
+ const l=a.bits*Math.LOG10E*Math.LN2-Math.log10(2)-11,lv=level(l,a.exact),[name,col,w]=LEVELS[lv];
+ $("time").textContent=a.exact?"فوراً":fmt(l);
+ $("verdict").textContent=name;$("verdict").style.background=col;$("verdict").style.color="#10201c";
+ $("bar").style.width=w+"%";$("bar").style.background=col;$("dot").setAttribute("fill",col);
+ $("shackle").setAttribute("transform",`translate(0 ${[-22,-16,-9,-3,0][lv]})`)}
+$("pw").addEventListener("input",run);run();
+}
+</script>
+</body>
+</html>
